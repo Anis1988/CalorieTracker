@@ -4,7 +4,7 @@ import { api, errText, setCode } from '../lib/api';
 import { getServer, isNative, setServer, shareText } from '../lib/native';
 import { todayStr } from '../lib/date';
 import { ACTIVITIES, MACRO_PLANS, autoCalories, bmr, kcalText, kgToLb, lbToKg, macroGoals, tdee, weightNum, waterText } from '../lib/nutrition';
-import { ALLERGIES, CLAUDE_MODELS, DIETS, GEMINI_MODELS, TOOLS, type Settings as S } from '../lib/types';
+import { ALLERGIES, CLAUDE_MODELS, DIETS, GEMINI_MODELS, TOOLS, type KeyState, type Settings as S } from '../lib/types';
 import { ChipInput } from '../components/Cooking';
 import { Field, Fold, NumberBox, Seg, Toggle, toast } from '../components/ui';
 import { SkinProfile, profileLine } from '../components/Beauty';
@@ -146,6 +146,8 @@ export function Settings({ space = 'food' }: { space?: 'food' | 'beauty' | 'cook
         </>}
       </Fold>
 
+      <KeysFold keys={status?.keyList} />
+
       <DataFold />
 
       <Fold icon="🔑" title="This device" subtitle="Your access code">
@@ -167,6 +169,37 @@ export function applyTheme(t: 'auto' | 'light' | 'dark') {
 }
 
 /** 💾 Download everything (spreadsheet or backup) or delete it all. */
+/** 🔑 Which keys the server has (set or missing, never the value). Keys are added in Vercel → Settings → Environment Variables. */
+function KeysFold({ keys }: { keys?: KeyState[] }) {
+  if (!keys?.length) return null;
+  const n = keys.filter((k) => k.set).length;
+  return (
+    <Fold icon="🗝️" title="Keys on the server" subtitle={`${n} of ${keys.length} set up`}>
+      <p className="text-sm muted">Add a missing key in Vercel → your project → Settings → Environment Variables, then redeploy. Only “set up or missing” is shown here, never the key itself.</p>
+      <KeyRows keys={keys} />
+    </Fold>
+  );
+}
+
+/** The rows of Settings → Keys on the server (also the Guide's example). */
+export function KeyRows({ keys }: { keys: KeyState[] }) {
+  return (
+    <ul className="mt-2 divide-y divide-stone-200/70 dark:divide-white/10" aria-label="Keys on the server">
+      {keys.map((k) => (
+        <li key={k.name} className="flex items-start gap-3 py-2">
+          <span className={`mt-0.5 w-[4.5rem] shrink-0 text-xs font-semibold ${k.set ? 'text-lime-700 dark:text-lime-300' : 'text-amber-700 dark:text-amber-300'}`}>{k.set ? '✓ Set up' : '○ Missing'}</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-stone-800 dark:text-stone-100">{k.name}</p>
+            <p className="text-xs muted">{k.for}</p>
+            <p className="break-all font-mono text-[11px] text-stone-500 dark:text-stone-400">{k.env.join(' + ')}</p>
+          </div>
+          {!k.set && <a className="btn shrink-0 !px-3 !py-1.5 text-xs" href={k.url} target="_blank" rel="noreferrer">Get key</a>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function DataFold() {
   const st = useStore();
   const [busy, setBusy] = useState(false);
