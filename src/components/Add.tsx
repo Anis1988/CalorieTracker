@@ -31,14 +31,15 @@ export function AddSheet({ date, mode: start = 'pick', onClose }: { date: string
     else if (start === 'text' || start === 'barcode' || start === 'favorites') setStage(start);
   }, [start]);
 
-  const read = async (b: { image?: string; text?: string; note?: string; model?: Provider }) => {
+  // small/src are passed in: right after setImage/setSource the state here is still the old one.
+  const read = async (b: { image?: string; text?: string; note?: string; model?: Provider }, small = image?.small, src: Source = source) => {
     setStage('reading');
     setError(null);
     try {
       const r = await api.analyze(b);
       setResult(r);
       if (!r.items.length) { setStage('review'); return; }
-      if (!s.ai.review) return void (await save(r, b.image ? image?.small : undefined));
+      if (!s.ai.review) return void (await save(r, b.image ? small : undefined, src));
       setStage('review');
     } catch (e) {
       setError(errText(e));
@@ -54,13 +55,13 @@ export function AddSheet({ date, mode: start = 'pick', onClose }: { date: string
       setImage({ ai, small });
       setSource('photo');
       if (s.ai.askNote) setStage('note');
-      else void read({ image: ai });
+      else void read({ image: ai }, small, 'photo');
     } catch (e) { toast('err', errText(e)); }
   };
 
-  const save = async (r: Analysis, photo?: string) => {
+  const save = async (r: Analysis, photo: string | undefined, src: Source) => {
     const time = date === todayStr() ? nowTime() : '12:00';
-    const e: Entry = { id: newId(), date, time, meal: mealAt(time, s.meals), title: r.title, items: r.items, source, by: r.by, healthScore: r.healthScore, notes: r.notes, createdAt: new Date().toISOString() };
+    const e: Entry = { id: newId(), date, time, meal: mealAt(time, s.meals), title: r.title, items: r.items, source: src, by: r.by, healthScore: r.healthScore, notes: r.notes, createdAt: new Date().toISOString() };
     try { await st.saveEntry(e, photo); toast('ok', `Saved: ${r.title}, ${kcalText(sum(r.items).calories, s.units)}`); onClose(); } catch (err) { toast('err', errText(err)); }
   };
 
@@ -101,7 +102,7 @@ export function AddSheet({ date, mode: start = 'pick', onClose }: { date: string
             <textarea className="input mt-1 min-h-[110px] w-full py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 2 scrambled eggs, 1 slice of toast with butter and a latte" maxLength={1000} />
           </label>
           {error && <ErrorBox text={error} onOther={(m) => void read({ text, model: m })} />}
-          <button className="btn-primary w-full" disabled={text.trim().length < 2} onClick={() => { setSource('text'); setImage(null); void read({ text }); }}>Work it out</button>
+          <button className="btn-primary w-full" disabled={text.trim().length < 2} onClick={() => { setSource('text'); setImage(null); void read({ text }, undefined, 'text'); }}>Work it out</button>
         </div>
       )}
 
