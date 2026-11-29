@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, dayOf } from '../lib/store';
 import { addDays, dayLabel, todayStr } from '../lib/date';
 import { macroGoals, sum, kcalText, energyUnit, energyNum } from '../lib/nutrition';
-import { MEALS, type Entry } from '../lib/types';
+import { MEALS, type Entry, type Settings } from '../lib/types';
 import { CalorieRing, EntryRow, MacroBars, WaterCard } from '../components/Food';
 import { AddSheet, EntrySheet, type AddMode } from '../components/Add';
 import { ICONS, Icon, toast } from '../components/ui';
@@ -18,7 +18,7 @@ export function Today({ date, setDate, add, setAdd }: { date: string; setDate: (
   const t = sum(d.entries.flatMap((e) => e.items));
   const g = macroGoals(s);
   const isToday = date === todayStr();
-  const tips = insights(t, g, d.entries.length, isToday);
+  const tips = insights(t, g, d.entries.length, isToday, s.units);
 
   return (
     <div className="mx-auto max-w-xl space-y-3.5">
@@ -74,13 +74,14 @@ export function Today({ date, setDate, add, setAdd }: { date: string; setDate: (
 }
 
 /** Free tips from today's numbers (no AI). */
-export function insights(t: ReturnType<typeof sum>, g: ReturnType<typeof macroGoals>, meals: number, isToday: boolean): string[] {
+export function insights(t: ReturnType<typeof sum>, g: ReturnType<typeof macroGoals>, meals: number, isToday: boolean, units?: Settings['units']): string[] {
+  const kc = (n: number) => (units ? kcalText(n, units) : `${Math.round(n)} kcal`);
   const out: string[] = [];
   if (!meals) return isToday ? ['📸 Snap your first meal: the AI lists each food with its calories.'] : [];
   const left = g.calories - t.calories;
   const hour = new Date().getHours();
-  if (left < 0) out.push(`🔶 ${Math.round(-left)} kcal over your goal. A lighter next meal or a walk evens it out.`);
-  else if (isToday && hour >= 20 && left > g.calories * 0.35) out.push(`🍽️ Still ${Math.round(left)} kcal left: eating too little can leave you hungry tomorrow.`);
+  if (left < 0) out.push(`🔶 ${kc(-left)} over your goal. A lighter next meal or a walk evens it out.`);
+  else if (isToday && hour >= 20 && left > g.calories * 0.35) out.push(`🍽️ Still ${kc(left)} left: eating too little can leave you hungry tomorrow.`);
   if (t.protein < g.protein * 0.6 && (!isToday || hour >= 16)) out.push(`💪 Protein is low (${Math.round(t.protein)} of ${g.protein} g): eggs, yogurt, chicken, beans or tofu help.`);
   if (t.fiber > 0 && t.fiber < g.fiber * 0.5 && (!isToday || hour >= 18)) out.push(`🥦 Fiber is low (${Math.round(t.fiber)} of ${g.fiber} g): vegetables, fruit, oats or beans.`);
   if (t.sugar > 50) out.push(`🍬 ${Math.round(t.sugar)} g of sugar so far: drinks and sweets add up quickly.`);

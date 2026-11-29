@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { StoreProvider, dayOf, useStore } from './lib/store';
 import { api, getCode, setCode, errText } from './lib/api';
 import { todayStr } from './lib/date';
@@ -87,6 +87,14 @@ function Main() {
   const [tab, setTab] = useState<Tab>(tabOf(sp));
   const [date, setDate] = useState(todayStr());
   const [add, setAdd] = useState<AddMode | null>(null);
+  // Past midnight (app left open, or back from the background): "today" moves to the new day.
+  const dayNow = useRef(date);
+  useEffect(() => {
+    const f = () => { const t = todayStr(); if (t === dayNow.current) return; const was = dayNow.current; dayNow.current = t; setDate((d) => (d === was ? t : d)); };
+    const id = setInterval(f, 30_000);
+    document.addEventListener('visibilitychange', f);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', f); };
+  }, []);
   const [check, setCheck] = useState<'pick' | 'camera' | 'gallery' | null>(null);
   const [snap, setSnap] = useState(false);
   const [swapped, setSwapped] = useState(false); // just switched side: the page settles in like another app

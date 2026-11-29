@@ -14,7 +14,8 @@ export function Weight() {
   const s = st.settings;
   const u = s.units;
   const [range, setRange] = useState<Range>(90);
-  const [date, setDate] = useState(todayStr());
+  const [picked, setDate] = useState(''); // '' = today (still right after midnight)
+  const date = picked || todayStr();
   const [text, setText] = useState('');
   const all = useMemo(() => Object.entries(st.weights).sort((a, b) => a[0].localeCompare(b[0])), [st.weights]);
   const from = range ? addDays(todayStr(), -range) : '0000';
@@ -34,6 +35,15 @@ export function Weight() {
       if (!latest || date >= latest[0]) await st.saveSettings({ ...s, profile: { ...s.profile, weightKg: Math.round(kg * 10) / 10 } });
       setText('');
       toast('ok', 'Weight saved.');
+    } catch (e) { toast('err', errText(e)); }
+  };
+
+  // Deleting the newest weight: the profile (and the automatic calorie goal) goes back to the one before it.
+  const remove = async (d: string) => {
+    try {
+      await st.deleteWeight(d);
+      const prev = all.filter(([x]) => x !== d).pop();
+      if (latest?.[0] === d && prev) await st.saveSettings({ ...s, profile: { ...s.profile, weightKg: Math.round(prev[1] * 10) / 10 } });
     } catch (e) { toast('err', errText(e)); }
   };
 
@@ -74,7 +84,7 @@ export function Weight() {
             <div key={d} className="flex items-center justify-between gap-3 border-t py-1.5 first:border-0" style={{ borderColor: 'var(--trk)' }}>
               <span className="text-sm">{dayLabel(d)}</span>
               <span className="flex items-center gap-1"><span className="num font-semibold">{weightText(kg, u)}</span>
-                <button className="btn-ghost" aria-label={`Delete the weight of ${dayLabel(d)}`} onClick={() => void st.deleteWeight(d).catch((e) => toast('err', errText(e)))}><Icon d={ICONS.trash} className="h-4 w-4" /></button>
+                <button className="btn-ghost" aria-label={`Delete the weight of ${dayLabel(d)}`} onClick={() => void remove(d)}><Icon d={ICONS.trash} className="h-4 w-4" /></button>
               </span>
             </div>
           ))}

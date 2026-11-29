@@ -101,6 +101,7 @@ export function Settings({ space = 'food' }: { space?: 'food' | 'beauty' | 'cook
           <Chip ok={!!status?.keys.gemini} label="Gemini key" />
           <Chip ok={!!status?.keys.claude} label="Claude key" />
           <Chip ok={!!status?.store} label="Storage" />
+          <Chip ok={!!status?.foods?.length} label={status?.foods?.length ? `Food database: ${status.foods.join(', ')}` : 'Food database'} />
         </div>
         <p className="rounded-2xl p-3 text-xs muted" style={{ background: 'var(--trk)' }}>The AI you pick here is used everywhere: 🥗 Calories, 💄 Beauty and 🍳 Cooking. To use the paid Claude for everything, pick <b>Claude</b> below, then Sonnet or Opus.</p>
         <Field label="Ask first" hint="Gemini is free (within Google’s daily allowance). Claude costs a little per read.">
@@ -125,6 +126,7 @@ export function Settings({ space = 'food' }: { space?: 'food' | 'beauty' | 'cook
         <Field label="Ask for a note before reading a photo" hint="e.g. “no dressing”, “I ate half”. Off = the photo is read straight away."><Toggle on={s.ai.askNote} onChange={(v) => set('ai', { askNote: v })} label="Ask for a note" /></Field>
         <Field label="Let me check before saving" hint="Off = a photo is saved as soon as it’s read (you can still change it after)."><Toggle on={s.ai.review} onChange={(v) => set('ai', { review: v })} label="Check before saving" /></Field>
         <Field label="Tips with each meal" hint="1–2 short tips for your goal, in the same AI read (no extra cost)."><Toggle on={s.ai.tips} onChange={(v) => set('ai', { tips: v })} label="Tips" /></Field>
+        <Field label="📚 Check the AI with a food database" hint={status?.foods?.length ? `After each read, every food is looked up in ${status.foods.join(', ')} (free, no AI). Clear differences are shown so you can pick.` : 'Needs a free USDA key on the server (USDA_FDC_API_KEY in Vercel). Without one this is skipped.'}><Toggle on={s.ai.foodCheck} onChange={(v) => set('ai', { foodCheck: v })} label="Check with a food database" /></Field>
       </Fold>
 
       <Fold icon="📸" title="Photos" subtitle={s.photos.keep ? `Small copies kept ${s.photos.days} days` : 'Not kept'}>

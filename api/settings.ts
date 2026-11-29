@@ -1,6 +1,7 @@
 import { guard, json } from '../server/guard.js';
 import { aiUsed, getSettings, putSettings, storeReady, wipe } from '../server/store.js';
 import type { Settings, Status } from '../src/lib/types.js';
+import { foodDbs } from '../server/foods.js';
 
 /** GET → { settings, status } */
 export async function GET(req: Request): Promise<Response> {
@@ -9,6 +10,7 @@ export async function GET(req: Request): Promise<Response> {
   const status: Status = {
     store: storeReady(),
     keys: { gemini: !!process.env.GEMINI_API_KEY?.trim(), claude: !!process.env.ANTHROPIC_API_KEY?.trim() },
+    foods: foodDbs(),
     used: storeReady() ? { gemini: await aiUsed('gemini'), claude: await aiUsed('claude'), image: await aiUsed('image') } : { gemini: 0, claude: 0, image: 0 },
   };
   return json({ settings: await getSettings(), status });

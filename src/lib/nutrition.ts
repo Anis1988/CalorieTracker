@@ -1,4 +1,4 @@
-import type { Food, MacroPlan, Meal, Settings } from './types.js';
+import type { Food, FoodRef, MacroPlan, Meal, Settings } from './types.js';
 
 // The maths, shared by the app and the server: calorie goal from your profile, macro targets, totals, units.
 
@@ -48,13 +48,43 @@ export function sum(items: Totals[]): Totals {
   return t;
 }
 
+/** Foods sent to the server, made safe: numbers ≥ 0 (text like "abc" → 0), short names, at most 40. */
+export function safeFoods(items: unknown[]): Food[] {
+  const n = (v: unknown, d = 1) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? Math.round(x * 10 ** d) / 10 ** d : 0; };
+  return items.filter((f): f is Food => !!f && typeof f === 'object').slice(0, 40).map((f) => ({
+    name: String(f.name ?? 'Food').slice(0, 80), portion: String(f.portion ?? '').slice(0, 60), grams: n(f.grams, 0),
+    calories: n(f.calories, 0), protein: n(f.protein), carbs: n(f.carbs), fat: n(f.fat), fiber: n(f.fiber), sugar: n(f.sugar), confidence: Math.min(100, n(f.confidence, 0)),
+  }));
+}
+
 /** A food at a new size: everything scales with the grams. */
 export function scaleFood(f: Food, grams: number): Food {
   const g = Math.max(0, Math.round(grams));
-  const r = f.grams > 0 ? g / f.grams : 0;
-  const k = (n: number) => Math.round(n * r * 10) / 10;
-  return { ...f, grams: g, calories: Math.round(f.calories * r), protein: k(f.protein), carbs: k(f.carbs), fat: k(f.fat), fiber: k(f.fiber), sugar: k(f.sugar) };
+  if (!(f.grams > 0)) return { ...f, grams: g }; // no weight to scale from: keep the numbers
+  return scaleBy({ ...f }, g / f.grams, g);
 }
+
+/** A food times x (×½, ×2…): works even when its weight isn't known. */
+export function scaleBy(f: Food, x: number, grams = Math.round(f.grams * x)): Food {
+  const r = Math.max(0, x);
+  const k = (n: number) => Math.round(n * r * 10) / 10;
+  return { ...f, grams: Math.max(0, grams), calories: Math.round(f.calories * r), protein: k(f.protein), carbs: k(f.carbs), fat: k(f.fat), fiber: k(f.fiber), sugar: k(f.sugar) };
+}
+
+// ---------- 📚 food database check (USDA…) ----------
+/** The food with the database's numbers for its grams (null when its weight isn't known). */
+export function fromRef(f: Food, ref: FoodRef): Food | null {
+  if (!(f.grams > 0)) return null;
+  const r = f.grams / 100, p = ref.per100;
+  const k = (n: number) => Math.round(n * r * 10) / 10;
+  return { ...f, calories: Math.round(p.calories * r), protein: k(p.protein), carbs: k(p.carbs), fat: k(p.fat), fiber: k(p.fiber), sugar: k(p.sugar) };
+}
+/** The AI and the database disagree clearly: more than 20% and at least 30 kcal apart. */
+export function refDiffers(f: Food, ref: FoodRef): boolean {
+  const d = fromRef(f, ref);
+  return !!d && Math.abs(d.calories - f.calories) >= Math.max(30, 0.2 * Math.max(d.calories, f.calories));
+}
+export const refKey = (name: string) => name.trim().slice(0, 80);
 
 /** Breakfast / lunch / dinner / snack from the time of day (Settings → Meals). */
 export function mealAt(time: string, m: Settings['meals']): Meal {
@@ -73,7 +103,7 @@ export const kgToLb = (kg: number) => kg * 2.20462;
 export const lbToKg = (lb: number) => lb / 2.20462;
 export const weightText = (kg: number, u: Settings['units'], digits = 1) => (u.weight === 'lb' ? `${kgToLb(kg).toFixed(digits)} lb` : `${kg.toFixed(digits)} kg`);
 export const weightNum = (kg: number, u: Settings['units']) => Math.round((u.weight === 'lb' ? kgToLb(kg) : kg) * 10) / 10;
-export const waterText = (ml: number, u: Settings['units']) => (u.water === 'oz' ? `${Math.round(ml / 29.5735)} oz` : ml >= 1000 ? `${(ml / 1000).toFixed(ml % 1000 ? 2 : 1).replace(/0$/, '')} L` : `${ml} ml`);
+export const waterText = (ml: number, u: Settings['units']) => (u.water === 'oz' ? `${Math.round(ml / 29.5735)} oz` : ml >= 1000 ? `${+(ml / 1000).toFixed(2)} L` : `${Math.round(ml)} ml`);
 export const heightText = (cm: number, u: Settings['units']) => { if (u.height === 'cm') return `${cm} cm`; const inch = Math.round(cm / 2.54); return `${Math.floor(inch / 12)}′${inch % 12}″`; };
 export const bmi = (p: Settings['profile']) => p.weightKg / (p.heightCm / 100) ** 2;
 export const bmiLabel = (b: number) => (b < 18.5 ? 'under the healthy range' : b < 25 ? 'in the healthy range' : b < 30 ? 'above the healthy range' : 'well above the healthy range');

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import type { Entry, Food, Settings } from '../lib/types';
-import { energyNum, energyUnit, kcalText, scaleFood, sum, waterText, type Totals } from '../lib/nutrition';
+import type { Entry, Food, FoodRef, Settings } from '../lib/types';
+import { energyNum, energyUnit, fromRef, kcalText, refDiffers, refKey, scaleBy, scaleFood, sum, waterText, type Totals } from '../lib/nutrition';
 import { timeText } from '../lib/date';
 import { ICONS, Icon, NumberBox, Thumb } from './ui';
 
@@ -78,9 +78,9 @@ export function HealthBadge({ score }: { score: number }) {
 
 /**
  * ✏️ The breakdown, ready to fix: change any amount (everything scales with it), rename, remove, or add an item.
- * readOnly: just shows it (Guide, a saved meal).
+ * readOnly: just shows it (Guide, a saved meal). refs: what a food database (📚 USDA…) says, by food name.
  */
-export function FoodEditor({ items, onChange, units, readOnly }: { items: Food[]; onChange?: (f: Food[]) => void; units: Settings['units']; readOnly?: boolean }) {
+export function FoodEditor({ items, onChange, units, readOnly, refs }: { items: Food[]; onChange?: (f: Food[]) => void; units: Settings['units']; readOnly?: boolean; refs?: Record<string, FoodRef | null> }) {
   const [open, setOpen] = useState<number | null>(null);
   const set = (i: number, f: Food) => onChange?.(items.map((x, j) => (j === i ? f : x)));
   return (
@@ -92,6 +92,7 @@ export function FoodEditor({ items, onChange, units, readOnly }: { items: Food[]
               <span className="block font-bold leading-snug">{f.name}</span>
               <span className="block text-xs muted">{f.portion}{f.grams ? ` · ${f.grams} g` : ''}{f.confidence && f.confidence < 60 ? ' · a rough guess' : ''}</span>
               <MacroLine t={f} className="mt-1" />
+              {refs?.[refKey(f.name)] && <RefLine f={f} ref_={refs[refKey(f.name)]!} units={units} />}
             </span>
             <span className="num shrink-0 text-right text-[15px] font-semibold">{energyNum(f.calories, units)}<span className="block text-[10px] font-normal muted">{energyUnit(units)}</span></span>
           </button>
@@ -100,15 +101,16 @@ export function FoodEditor({ items, onChange, units, readOnly }: { items: Food[]
               <label className="block text-xs font-semibold muted">Name<input className="input mt-1 w-full" value={f.name} onChange={(e) => set(i, { ...f, name: e.target.value })} /></label>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold muted">Amount</span>
-                {[0.5, 0.75, 1.25, 1.5, 2].map((x) => <button key={x} className="chip" onClick={() => set(i, scaleFood(f, f.grams * x))}>×{x}</button>)}
+                {[0.5, 0.75, 1.25, 1.5, 2].map((x) => <button key={x} className="chip" onClick={() => set(i, scaleBy(f, x))}>×{x}</button>)}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <NumberBox label="Grams" value={f.grams} unit="g" max={5000} onChange={(g) => set(i, scaleFood(f, g))} />
+                <NumberBox label="Grams" value={f.grams} unit="g" min={1} max={5000} onChange={(g) => set(i, scaleFood(f, g))} />
                 <NumberBox label="Calories" value={f.calories} unit="kcal" max={10000} onChange={(n) => set(i, { ...f, calories: n })} />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {MACROS.map((m) => <label key={m.key} className="text-xs font-semibold muted">{m.label}<NumberBox label={m.label} value={f[m.key]} unit="g" width="w-full" step={0.1} max={2000} onChange={(n) => set(i, { ...f, [m.key]: n })} /></label>)}
               </div>
+              {(() => { const ref = refs?.[refKey(f.name)]; const d = ref && fromRef(f, ref); return d && d.calories !== f.calories ? <button className="chip" onClick={() => set(i, d)}>📚 Use {ref.source}’s numbers ({kcalText(d.calories, units)})</button> : null; })()}
               <button className="btn-ghost text-red-700 dark:text-red-300" onClick={() => { onChange?.(items.filter((_, j) => j !== i)); setOpen(null); }}><Icon d={ICONS.trash} className="h-4 w-4" /> Remove</button>
             </div>
           )}
@@ -116,6 +118,17 @@ export function FoodEditor({ items, onChange, units, readOnly }: { items: Food[]
       ))}
       {!items.length && <li className="rounded-2xl border border-dashed p-4 text-center text-sm muted" style={{ borderColor: 'var(--bd)' }}>No food found.</li>}
     </ul>
+  );
+}
+
+/** 📚 "USDA: 230 kcal" under a food; amber when it's clearly different from the AI's number. */
+function RefLine({ f, ref_, units }: { f: Food; ref_: FoodRef; units: Settings['units'] }) {
+  const d = fromRef(f, ref_);
+  const off = refDiffers(f, ref_);
+  return (
+    <span className={`mt-1 block text-[11px] leading-snug ${off ? 'font-semibold text-amber-800 dark:text-amber-300' : 'muted'}`} title={ref_.match}>
+      📚 {ref_.source}: {d ? `${kcalText(d.calories, units)} for ${f.grams} g` : `${kcalText(ref_.per100.calories, units)} per 100 g`}{off ? ' · differs' : d ? ' ✓' : ''} <span className="font-normal muted">({ref_.match})</span>
+    </span>
   );
 }
 
