@@ -38,6 +38,15 @@ export function Weight() {
     } catch (e) { toast('err', errText(e)); }
   };
 
+  // Deleting the newest weight: the profile (and the automatic calorie goal) goes back to the one before it.
+  const remove = async (d: string) => {
+    try {
+      await st.deleteWeight(d);
+      const prev = all.filter(([x]) => x !== d).pop();
+      if (latest?.[0] === d && prev) await st.saveSettings({ ...s, profile: { ...s.profile, weightKg: Math.round(prev[1] * 10) / 10 } });
+    } catch (e) { toast('err', errText(e)); }
+  };
+
   return (
     <div className="mx-auto max-w-xl space-y-3.5">
       <h1 className="text-2xl font-semibold">Weight</h1>
@@ -75,7 +84,7 @@ export function Weight() {
             <div key={d} className="flex items-center justify-between gap-3 border-t py-1.5 first:border-0" style={{ borderColor: 'var(--trk)' }}>
               <span className="text-sm">{dayLabel(d)}</span>
               <span className="flex items-center gap-1"><span className="num font-semibold">{weightText(kg, u)}</span>
-                <button className="btn-ghost" aria-label={`Delete the weight of ${dayLabel(d)}`} onClick={() => void st.deleteWeight(d).catch((e) => toast('err', errText(e)))}><Icon d={ICONS.trash} className="h-4 w-4" /></button>
+                <button className="btn-ghost" aria-label={`Delete the weight of ${dayLabel(d)}`} onClick={() => void remove(d)}><Icon d={ICONS.trash} className="h-4 w-4" /></button>
               </span>
             </div>
           ))}
