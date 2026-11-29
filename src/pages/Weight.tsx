@@ -14,7 +14,8 @@ export function Weight() {
   const s = st.settings;
   const u = s.units;
   const [range, setRange] = useState<Range>(90);
-  const [date, setDate] = useState(todayStr());
+  const [picked, setDate] = useState(''); // '' = today (still right after midnight)
+  const date = picked || todayStr();
   const [text, setText] = useState('');
   const all = useMemo(() => Object.entries(st.weights).sort((a, b) => a[0].localeCompare(b[0])), [st.weights]);
   const from = range ? addDays(todayStr(), -range) : '0000';
