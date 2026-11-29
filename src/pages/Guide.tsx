@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { addDays, shortDay, todayStr, weekday } from '../lib/date';
 import { sum } from '../lib/nutrition';
 import type { Entry, Food, FoodRef } from '../lib/types';
+import { KeyRows } from './Settings';
 
 /* made-up examples, only for this guide */
 const LUNCH: Food[] = [
@@ -108,6 +109,13 @@ export function Guide() {
       <Fold icon="🤖" title="The AI and what it costs">
         <P>The AI you pick in Settings → AI is used everywhere (Calories, Beauty and Cooking). <b>Gemini</b> (Google) is free within Google’s daily allowance. <b>Claude</b> is the paid backup: about 1–2 cents a photo with Sonnet. If Gemini is over its daily limit, isn’t set up or fails, Claude takes over (turn this off in Settings → AI). You can switch which one goes first.</P>
         <P>Each AI has a daily limit you set (Settings → AI), so the cost can’t run away. The same photo or words are remembered for 7 days and never paid for twice. Barcodes (food and beauty), favorites and recent meals never use the AI.</P>
+        <P><b>🗝️ Keys on the server</b> (Settings, near the bottom): a list of every key the app can use, each marked <b>✓ Set up</b> or <b>○ Missing</b>, what it’s for, and a <b>Get key</b> link. Add a missing one in Vercel (your project → Settings → Environment Variables), then redeploy. The key itself is never shown.</P>
+        <Example caption="Made-up example: the AI is set up, the food database isn’t yet.">
+          <KeyRows keys={[
+            { name: 'Gemini (free AI)', env: ['GEMINI_API_KEY'], for: 'Reads photos and words first', url: '#', set: true },
+            { name: 'USDA FoodData Central', env: ['USDA_FDC_API_KEY'], for: '📚 Checks the AI’s numbers', url: '#', set: false },
+          ]} />
+        </Example>
         <P><b>My apps</b> page: your page that shows all your apps can show a short card for this one (calories today against your goal, your last meal, a beauty or cooking note, and how many AI reads were used today, this week and this month with a rough cost). It uses the same access code and only reads, never changes anything.</P>
       </Fold>
 

@@ -258,10 +258,14 @@ export const CLAUDE_MODELS = [
 export const modelName = (p: Provider, id: string) =>
   (p === 'gemini' ? GEMINI_MODELS : CLAUDE_MODELS).find((m) => m.id === id)?.name ?? id;
 
+/** 🔑 One key the server can use: only whether it is set, never its value (`server/keys.ts`). */
+export interface KeyState { name: string; env: string[]; for: string; url: string; set: boolean }
+
 /** What the server says about itself (Settings → status). */
 export interface Status {
   store: boolean;
   keys: { gemini: boolean; claude: boolean };
   used: { gemini: number; claude: number; image?: number };
+  keyList?: KeyState[];
   foods?: FoodRef['source'][]; // 📚 food databases set up on the server (USDA, Nutritionix, Edamam) // AI reads today (image = AI recipe pictures)
 }
