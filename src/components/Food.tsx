@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { Entry, Food, Settings } from '../lib/types';
-import { energyNum, energyUnit, kcalText, scaleFood, sum, waterText, type Totals } from '../lib/nutrition';
+import { energyNum, energyUnit, kcalText, scaleBy, scaleFood, sum, waterText, type Totals } from '../lib/nutrition';
 import { timeText } from '../lib/date';
 import { ICONS, Icon, NumberBox, Thumb } from './ui';
 
@@ -100,10 +100,10 @@ export function FoodEditor({ items, onChange, units, readOnly }: { items: Food[]
               <label className="block text-xs font-semibold muted">Name<input className="input mt-1 w-full" value={f.name} onChange={(e) => set(i, { ...f, name: e.target.value })} /></label>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold muted">Amount</span>
-                {[0.5, 0.75, 1.25, 1.5, 2].map((x) => <button key={x} className="chip" onClick={() => set(i, scaleFood(f, f.grams * x))}>×{x}</button>)}
+                {[0.5, 0.75, 1.25, 1.5, 2].map((x) => <button key={x} className="chip" onClick={() => set(i, scaleBy(f, x))}>×{x}</button>)}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <NumberBox label="Grams" value={f.grams} unit="g" max={5000} onChange={(g) => set(i, scaleFood(f, g))} />
+                <NumberBox label="Grams" value={f.grams} unit="g" min={1} max={5000} onChange={(g) => set(i, scaleFood(f, g))} />
                 <NumberBox label="Calories" value={f.calories} unit="kcal" max={10000} onChange={(n) => set(i, { ...f, calories: n })} />
               </div>
               <div className="grid grid-cols-3 gap-2">
