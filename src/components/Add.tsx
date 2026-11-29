@@ -264,6 +264,7 @@ function Favorites({ date, onPick }: { date: string; onPick: (r: Analysis) => vo
  * Open Food Facts (free, no AI).
  */
 function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
+  const units = useStore().settings.units;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [grams, setGrams] = useState(100);
@@ -285,11 +286,11 @@ function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
     setBusy(true);
     try {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${n}.json?fields=product_name,brands,nutriments,serving_quantity`);
-      const j = (await r.json()) as { status?: number; product?: { product_name?: string; brands?: string; serving_quantity?: number; nutriments?: Record<string, number> } };
+      const j = (await r.json().catch(() => { throw new Error(`Open Food Facts didn’t answer (${r.status}). Try again in a moment.`); })) as { status?: number; product?: { product_name?: string; brands?: string; serving_quantity?: number; nutriments?: Record<string, number> } };
       const p = j.product;
       if (!p || j.status === 0) throw new Error('Not found in Open Food Facts. Take a photo of the food or its label instead.');
       const v = (k: string) => Number(p.nutriments?.[`${k}_100g`]) || 0;
-      const kcal = v('energy-kcal') || Math.round(v('energy') / 4.184);
+      const kcal = v('energy-kcal') || Math.round(v('energy') / 4.184) || Math.round(v('proteins') * 4 + v('carbohydrates') * 4 + v('fat') * 9);
       const name = [p.brands?.split(',')[0], p.product_name].filter(Boolean).join(' ') || 'Product';
       const serving = Number(p.serving_quantity) || undefined;
       setProduct({ name, serving, per100: { calories: kcal, protein: v('proteins'), carbs: v('carbohydrates'), fat: v('fat'), fiber: v('fiber'), sugar: v('sugars') } });
@@ -305,13 +306,13 @@ function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
     return (
       <div className="space-y-3">
         <p className="font-display text-lg font-semibold">{product.name}</p>
-        <p className="text-sm muted">Per 100 g: {Math.round(product.per100.calories)} kcal</p>
+        <p className="text-sm muted">Per 100 g: {kcalText(product.per100.calories, units)}</p>
         <div className="flex flex-wrap gap-2">
           {product.serving && <button className={`chip ${grams === product.serving ? '!border-lime-500' : ''}`} onClick={() => setGrams(product.serving!)}>1 serving ({product.serving} g)</button>}
           {[50, 100, 150, 200, 250].map((g) => <button key={g} className={`chip ${grams === g ? '!border-lime-500' : ''}`} onClick={() => setGrams(g)}>{g} g</button>)}
         </div>
         <label className="text-xs font-semibold muted">Grams<input className="input num mt-1 w-full" inputMode="numeric" value={grams} onChange={(e) => setGrams(Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))} /></label>
-        <div className="rounded-2xl px-3 py-2.5" style={{ background: 'var(--trk)' }}><span className="num text-xl font-semibold">{food.calories} kcal</span> <MacroLine t={food} /></div>
+        <div className="rounded-2xl px-3 py-2.5" style={{ background: 'var(--trk)' }}><span className="num text-xl font-semibold">{kcalText(food.calories, units)}</span> <MacroLine t={food} /></div>
         <button className="btn-primary w-full" disabled={!grams} onClick={() => onFound({ title: product.name, items: [food], healthScore: 0, notes: '', tips: [], by: 'Open Food Facts (free)' })}>Next</button>
       </div>
     );
