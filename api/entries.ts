@@ -2,6 +2,7 @@ import { guard, json } from '../server/guard.js';
 import { deleteEntry, getEntry, getPhoto, getSettings, listDays, putEntry, putPhoto, setWater } from '../server/store.js';
 import type { Entry } from '../src/lib/types.js';
 import { MEALS } from '../src/lib/types.js';
+import { safeFoods } from '../src/lib/nutrition.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (e: unknown) => json({ error: e instanceof Error ? e.message : String(e) }, 500);
@@ -34,7 +35,7 @@ export async function POST(req: Request): Promise<Response> {
     const e = b.entry;
     if (!e || !/^[\w-]{6,60}$/.test(e.id) || !DATE.test(e.date) || !/^\d{2}:\d{2}$/.test(e.time) || !MEALS.some((m) => m.id === e.meal) || !Array.isArray(e.items)) return json({ error: 'That meal couldn’t be saved (missing details).' }, 400);
     const s = await getSettings();
-    const entry: Entry = { ...e, title: String(e.title || 'Meal').slice(0, 80), items: e.items.slice(0, 40) };
+    const entry: Entry = { ...e, title: String(e.title || 'Meal').slice(0, 80), items: safeFoods(e.items) };
     if (b.photo && s.photos.keep && /^data:image\/jpeg;base64,/.test(b.photo) && b.photo.length < 400_000) {
       entry.photo = entry.id;
       await putPhoto(entry.id, b.photo, s.photos.days);

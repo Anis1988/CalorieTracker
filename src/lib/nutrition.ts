@@ -48,6 +48,15 @@ export function sum(items: Totals[]): Totals {
   return t;
 }
 
+/** Foods sent to the server, made safe: numbers ≥ 0 (text like "abc" → 0), short names, at most 40. */
+export function safeFoods(items: unknown[]): Food[] {
+  const n = (v: unknown, d = 1) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? Math.round(x * 10 ** d) / 10 ** d : 0; };
+  return items.filter((f): f is Food => !!f && typeof f === 'object').slice(0, 40).map((f) => ({
+    name: String(f.name ?? 'Food').slice(0, 80), portion: String(f.portion ?? '').slice(0, 60), grams: n(f.grams, 0),
+    calories: n(f.calories, 0), protein: n(f.protein), carbs: n(f.carbs), fat: n(f.fat), fiber: n(f.fiber), sugar: n(f.sugar), confidence: Math.min(100, n(f.confidence, 0)),
+  }));
+}
+
 /** A food at a new size: everything scales with the grams. */
 export function scaleFood(f: Food, grams: number): Food {
   const g = Math.max(0, Math.round(grams));

@@ -1,6 +1,7 @@
 import { guard, json } from '../server/guard.js';
 import { delFavorite, delWeight, favorites, putFavorite, setWeight, weights } from '../server/store.js';
 import type { Favorite } from '../src/lib/types.js';
+import { safeFoods } from '../src/lib/nutrition.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (e: unknown) => json({ error: e instanceof Error ? e.message : String(e) }, 500);
@@ -26,7 +27,7 @@ export async function POST(req: Request): Promise<Response> {
     }
     const f = b.favorite;
     if (f && /^[\w-]{6,60}$/.test(f.id) && Array.isArray(f.items)) {
-      await putFavorite({ id: f.id, title: String(f.title || 'Favorite').slice(0, 80), items: f.items.slice(0, 40), meal: f.meal, createdAt: f.createdAt || new Date().toISOString() });
+      await putFavorite({ id: f.id, title: String(f.title || 'Favorite').slice(0, 80), items: safeFoods(f.items), meal: f.meal, createdAt: f.createdAt || new Date().toISOString() });
       return json({ ok: true });
     }
     return json({ error: 'Nothing to save' }, 400);
