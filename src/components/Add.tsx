@@ -4,8 +4,8 @@ import { forAi, thumb } from '../lib/image';
 import { canReadBarcodes, digits, readBarcode } from '../lib/barcode';
 import { addDays, nowTime, todayStr } from '../lib/date';
 import { useStore } from '../lib/store';
-import { mealAt, kcalText, sum } from '../lib/nutrition';
-import { MEALS, type Analysis, type Entry, type Food, type Meal, type Provider, type Source } from '../lib/types';
+import { fromRef, mealAt, kcalText, refDiffers, refKey, sum } from '../lib/nutrition';
+import { MEALS, type Analysis, type Entry, type Food, type FoodRef, type Meal, type Provider, type Source } from '../lib/types';
 import { EntryRow, FoodEditor, HealthBadge, MacroLine } from './Food';
 import { ICONS, Icon, Seg, Sheet, Skeleton, Toggle, toast } from './ui';
 
@@ -161,6 +161,26 @@ export function Review({ date, analysis, photo, source, entry, onDone, onRetry }
   const [adding, setAdding] = useState(false);
   const t = sum(items);
   const other: Provider = s.ai.provider === 'gemini' ? 'claude' : 'gemini';
+  // 📚 Food database check (USDA…, only when one is set up): on its own after an AI read, else on a tap.
+  const dbs = st.status?.foods ?? [];
+  const [refs, setRefs] = useState<Record<string, FoodRef | null>>({});
+  const [checking, setChecking] = useState(false);
+  const [checkOn, setCheckOn] = useState(s.ai.foodCheck && !entry && (source === 'photo' || source === 'text'));
+  const names = items.map((f) => refKey(f.name)).filter(Boolean).join('\n');
+  useEffect(() => {
+    if (!checkOn || !dbs.length) return;
+    const missing = names.split('\n').filter((n) => n && !(n in refs));
+    if (!missing.length) return;
+    const id = setTimeout(() => {
+      setChecking(true);
+      api.lookUpFoods(missing).then((r) => setRefs((x) => ({ ...x, ...r.foods }))).catch(() => undefined).finally(() => setChecking(false));
+    }, 900);
+    return () => clearTimeout(id);
+  }, [names, checkOn, dbs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const known = items.filter((f) => refs[refKey(f.name)]);
+  const off = items.filter((f) => { const r = refs[refKey(f.name)]; return r && refDiffers(f, r); });
+  const dbTotal = sum(items.map((f) => { const r = refs[refKey(f.name)]; return (r && fromRef(f, r)) || f; }));
+  const useDb = () => setItems((l) => l.map((f) => { const r = refs[refKey(f.name)]; return (r && refDiffers(f, r) && fromRef(f, r)) || f; }));
 
   const addItem = async () => {
     setAdding(true);
@@ -195,7 +215,17 @@ export function Review({ date, analysis, photo, source, entry, onDone, onRetry }
         <span className="num text-2xl font-semibold">{kcalText(t.calories, s.units)}</span>
         <MacroLine t={t} />
       </div>
-      <FoodEditor items={items} onChange={setItems} units={s.units} />
+      <FoodEditor items={items} onChange={setItems} units={s.units} refs={refs} />
+      {dbs.length > 0 && items.length > 0 && (checkOn ? (checking || known.length > 0 || Object.keys(refs).length > 0) && (
+        <div className="rounded-2xl border p-3 text-sm" style={{ borderColor: 'var(--bd)' }}>
+          {checking && !known.length ? <p className="muted"><span className="spinner" /> Checking with {dbs[0]}…</p> : (
+            <p className={off.length ? 'text-amber-800 dark:text-amber-300' : 'muted'}>
+              📚 {known.length ? <>{[...new Set(known.map((f) => refs[refKey(f.name)]!.source))].join(' + ')} knows {known.length} of {items.length}: <b className="num">{kcalText(dbTotal.calories, s.units)}</b> with its numbers{off.length ? `, ${off.length} clearly different.` : ', close to the AI’s.'}</> : 'No match in the food database: the AI’s numbers stay.'}
+            </p>
+          )}
+          {off.length > 0 && <button className="btn mt-2 !min-h-[38px] text-xs" onClick={useDb}>Use the database numbers ({off.length})</button>}
+        </div>
+      ) : <button className="btn-ghost -ml-2 text-xs" onClick={() => setCheckOn(true)}>📚 Check with {dbs[0]}</button>)}
       <div className="flex gap-2">
         <label className="min-w-0 flex-1"><span className="sr-only">Add something</span><input className="input w-full" value={more} onChange={(e) => setMore(e.target.value)} placeholder="Add something: e.g. a can of coke" onKeyDown={(e) => e.key === 'Enter' && more.trim() && void addItem()} /></label>
         <button className="btn" disabled={!more.trim() || adding} onClick={() => void addItem()} aria-label="Add this item">{adding ? <span className="spinner" /> : <Icon d={ICONS.plus} />}</button>
@@ -264,11 +294,13 @@ function Favorites({ date, onPick }: { date: string; onPick: (r: Analysis) => vo
  * Open Food Facts (free, no AI).
  */
 function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
-  const units = useStore().settings.units;
+  const st = useStore();
+  const units = st.settings.units;
+  const usda = st.status?.foods?.includes('USDA');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [grams, setGrams] = useState(100);
-  const [product, setProduct] = useState<{ name: string; per100: Omit<Food, 'name' | 'portion' | 'grams' | 'confidence'>; serving?: number } | null>(null);
+  const [product, setProduct] = useState<{ name: string; per100: Omit<Food, 'name' | 'portion' | 'grams' | 'confidence'>; serving?: number; from?: string } | null>(null);
   const shot = useRef<HTMLInputElement>(null);
   const canDetect = canReadBarcodes();
 
@@ -288,7 +320,14 @@ function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${n}.json?fields=product_name,brands,nutriments,serving_quantity`);
       const j = (await r.json().catch(() => { throw new Error(`Open Food Facts didn’t answer (${r.status}). Try again in a moment.`); })) as { status?: number; product?: { product_name?: string; brands?: string; serving_quantity?: number; nutriments?: Record<string, number> } };
       const p = j.product;
-      if (!p || j.status === 0) throw new Error('Not found in Open Food Facts. Take a photo of the food or its label instead.');
+      if (!p || j.status === 0) {
+        // 📚 Not in Open Food Facts: USDA's branded foods (US packaged food), when its key is set.
+        const u = usda ? (await api.usdaBarcode(n).catch(() => ({ product: null }))).product : null;
+        if (!u) throw new Error('Not found in Open Food Facts. Take a photo of the food or its label instead.');
+        setProduct({ name: u.name, serving: u.serving, per100: u.per100, from: 'USDA FoodData Central (free)' });
+        setGrams(u.serving ?? 100);
+        return setBusy(false);
+      }
       const v = (k: string) => Number(p.nutriments?.[`${k}_100g`]) || 0;
       const kcal = v('energy-kcal') || Math.round(v('energy') / 4.184) || Math.round(v('proteins') * 4 + v('carbohydrates') * 4 + v('fat') * 9);
       const name = [p.brands?.split(',')[0], p.product_name].filter(Boolean).join(' ') || 'Product';
@@ -313,7 +352,7 @@ function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
         </div>
         <label className="text-xs font-semibold muted">Grams<input className="input num mt-1 w-full" inputMode="numeric" value={grams} onChange={(e) => setGrams(Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))} /></label>
         <div className="rounded-2xl px-3 py-2.5" style={{ background: 'var(--trk)' }}><span className="num text-xl font-semibold">{kcalText(food.calories, units)}</span> <MacroLine t={food} /></div>
-        <button className="btn-primary w-full" disabled={!grams} onClick={() => onFound({ title: product.name, items: [food], healthScore: 0, notes: '', tips: [], by: 'Open Food Facts (free)' })}>Next</button>
+        <button className="btn-primary w-full" disabled={!grams} onClick={() => onFound({ title: product.name, items: [food], healthScore: 0, notes: '', tips: [], by: product.from ?? 'Open Food Facts (free)' })}>Next</button>
       </div>
     );
   }
@@ -325,7 +364,7 @@ function Barcode({ onFound }: { onFound: (r: Analysis) => void }) {
         <input className="input num mt-1 w-full tracking-widest" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="e.g. 5449000000996" onKeyDown={(e) => e.key === 'Enter' && void look()} />
       </label>
       <button className="btn w-full" disabled={busy || code.length < 6} onClick={() => void look()}>{busy ? <span className="spinner" /> : 'Look it up'}</button>
-      <p className="text-xs muted">Packaged food is looked up in Open Food Facts, a free public database. No AI is used.</p>
+      <p className="text-xs muted">Packaged food is looked up in Open Food Facts, a free public database{usda ? ', then USDA FoodData Central' : ''}. No AI is used.</p>
     </div>
   );
 }

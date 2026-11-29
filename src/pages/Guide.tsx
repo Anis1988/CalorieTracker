@@ -5,7 +5,7 @@ import { CalorieBars, WeightLine } from '../components/Charts';
 import { useStore } from '../lib/store';
 import { addDays, shortDay, todayStr, weekday } from '../lib/date';
 import { sum } from '../lib/nutrition';
-import type { Entry, Food } from '../lib/types';
+import type { Entry, Food, FoodRef } from '../lib/types';
 
 /* made-up examples, only for this guide */
 const LUNCH: Food[] = [
@@ -14,6 +14,10 @@ const LUNCH: Food[] = [
   { name: 'Steamed broccoli', portion: '1 cup', grams: 90, calories: 31, protein: 2.5, carbs: 6, fat: 0.3, fiber: 2.4, sugar: 1.5, confidence: 90 },
   { name: 'Olive oil (cooking)', portion: '1 tablespoon', grams: 13, calories: 119, protein: 0, carbs: 0, fat: 13.5, fiber: 0, sugar: 0, confidence: 55 },
 ];
+const REFS: Record<string, FoodRef> = {
+  'Grilled chicken breast': { source: 'USDA', match: 'Chicken breast, grilled, skin eaten', per100: { calories: 220, protein: 29, carbs: 0, fat: 11, fiber: 0, sugar: 0 } },
+  'White rice': { source: 'USDA', match: 'Rice, white, cooked', per100: { calories: 129, protein: 2.7, carbs: 28, fat: 0.3, fiber: 0.4, sugar: 0 } },
+};
 const ENTRY: Entry = { id: 'g1', date: todayStr(), time: '12:40', meal: 'lunch', title: 'Chicken, rice and broccoli', items: LUNCH, source: 'photo', createdAt: '' };
 const DAYS = [1850, 2240, 1990, 2105, 2460, 1780, 2010];
 const WEIGHTS = [82.4, 82.1, 81.9, 82.0, 81.6, 81.3, 81.4, 81.0];
@@ -60,12 +64,16 @@ export function Guide() {
       <Fold icon="✏️" title="Fixing the numbers">
         <P>Tap any food in the list to change it: its name, the grams (everything else follows), or quick sizes ×0.5 to ×2. You can also type the calories or protein yourself, or <b>Remove</b> something that isn’t there.</P>
         <P>Missing something? Type it in the “Add something” box (for example “a can of coke”) and it’s added to the meal. Tip: Settings → AI → <b>Ask for a note</b> lets you say “no dressing” or “I ate half” before the photo is read.</P>
+        <P><b>📚 Checked with a food database</b> (when it’s set up, Settings → AI): after the AI reads your meal, each food is also looked up in USDA FoodData Central, the US government’s free nutrition list (no AI, no cost). Under each food you see what the database says for that weight: ✓ when it’s close, amber “differs” when it’s clearly not. Tap the food and <b>Use USDA’s numbers</b>, or tap <b>Use the database numbers</b> for all of them. The AI’s numbers stay unless you pick.</P>
+        <Example caption="Made-up check: the rice is close, the chicken differs.">
+          <FoodEditor items={LUNCH.slice(0, 2)} units={u} readOnly refs={REFS} />
+        </Example>
         <P>Not happy with the answer? Tap <b>Ask Claude instead</b> (or Gemini) under the Save button to have the other AI read it.</P>
       </Fold>
 
       <Fold icon="➕" title="Other ways to add food">
         <P><b>✍️ Describe it</b>: type what you had (“2 eggs, toast with butter and a latte”) and the AI does the rest. Handy when there’s no photo.</P>
-        <P><b>🏷️ Barcode</b>: for packaged food. Take a photo of the barcode (on most Android phones) or type its number. It’s looked up in Open Food Facts, a free public database: no AI, no cost. Pick the amount (a serving or grams).</P>
+        <P><b>🏷️ Barcode</b>: for packaged food. Take a photo of the barcode (on most Android phones) or type its number. It’s looked up in Open Food Facts, a free public database (and USDA’s list of packaged foods when it isn’t there and USDA is set up): no AI, no cost. Pick the amount (a serving or grams).</P>
         <P><b>⭐ Favorites & recent</b>: meals you saved as a favorite, and everything from the last 2 weeks. One tap, no AI. To make a favorite, tick “Also save as a favorite” when you save.</P>
         <P><b>Eat it again today</b>: open any saved meal and tap it to copy it to today.</P>
         <Example caption="Made-up saved meal, as it shows on Today."><EntryRow e={ENTRY} units={u} src="" /></Example>

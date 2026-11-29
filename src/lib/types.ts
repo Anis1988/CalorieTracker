@@ -34,6 +34,10 @@ export interface Analysis {
   note?: string; // e.g. "Gemini's free allowance was used up, so Claude did it"
 }
 
+/** 📚 What a food database says about a food, per 100 g (to check the AI's numbers; never saved with the meal). */
+export type Per100 = { calories: number; protein: number; carbs: number; fat: number; fiber: number; sugar: number };
+export interface FoodRef { source: 'USDA' | 'Nutritionix' | 'Edamam'; match: string; per100: Per100; link?: string }
+
 export type Source = 'photo' | 'text' | 'barcode' | 'manual' | 'favorite';
 
 export interface Entry {
@@ -75,6 +79,7 @@ export interface Settings {
     askNote: boolean; // show the "anything to add?" box before a photo is read
     review: boolean; // show the breakdown to check before saving (off = saved right away)
     tips: boolean;
+    foodCheck: boolean; // 📚 check each AI read against a food database (USDA…), when one is set up
   };
   photos: { keep: boolean; days: number };
   display: { theme: 'auto' | 'light' | 'dark'; weekStart: 0 | 1; healthScore: boolean; macros: boolean; timeZone: string }; // timeZone: your phone's, kept up to date by the app (for “today” on the server)
@@ -214,7 +219,7 @@ export const DEFAULT_SETTINGS: Settings = {
   goals: { auto: true, calories: 2200, macro: 'balanced', custom: { protein: 30, carbs: 40, fat: 30 }, fiber: 30, waterMl: 2500 },
   units: { weight: 'kg', height: 'cm', water: 'ml', energy: 'kcal' },
   meals: { breakfastUntil: '10:30', lunchUntil: '15:30', dinnerUntil: '21:30' },
-  ai: { provider: 'gemini', fallback: true, geminiModel: 'gemini-flash-latest', claudeModel: 'claude-sonnet-5-5', effort: 'low', geminiDailyLimit: 100, claudeDailyLimit: 10, claudeUnlimited: false, rememberDays: 7, askNote: false, review: true, tips: true },
+  ai: { provider: 'gemini', fallback: true, geminiModel: 'gemini-flash-latest', claudeModel: 'claude-sonnet-5-5', effort: 'low', geminiDailyLimit: 100, claudeDailyLimit: 10, claudeUnlimited: false, rememberDays: 7, askNote: false, review: true, tips: true, foodCheck: true },
   photos: { keep: true, days: 90 },
   display: { theme: 'auto', weekStart: 1, healthScore: true, macros: true, timeZone: '' },
   water: { on: true, step: 250 },
@@ -257,5 +262,6 @@ export const modelName = (p: Provider, id: string) =>
 export interface Status {
   store: boolean;
   keys: { gemini: boolean; claude: boolean };
-  used: { gemini: number; claude: number; image?: number }; // AI reads today (image = AI recipe pictures)
+  used: { gemini: number; claude: number; image?: number };
+  foods?: FoodRef['source'][]; // 📚 food databases set up on the server (USDA, Nutritionix, Edamam) // AI reads today (image = AI recipe pictures)
 }

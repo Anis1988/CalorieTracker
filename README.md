@@ -10,6 +10,7 @@ Snap a photo of your food: the AI lists every food and drink with its portion, c
    - `APP_ACCESS_TOKEN`: a long secret code you make up (you type it once on each device).
    - `GEMINI_API_KEY`: free from [Google AI Studio](https://aistudio.google.com/apikey).
    - `ANTHROPIC_API_KEY` (optional, paid backup): from [console.anthropic.com](https://console.anthropic.com).
+   - `USDA_FDC_API_KEY` (optional, free): checks the AI's numbers against USDA FoodData Central and finds US packaged food by barcode when Open Food Facts doesn't know it. Get one at [fdc.nal.usda.gov/api-key-signup](https://fdc.nal.usda.gov/api-key-signup) (1,000 requests an hour; `DEMO_KEY` works for a quick test only). Optional alternatives, used after USDA: `NUTRITIONIX_APP_ID` + `NUTRITIONIX_APP_KEY` ([nutritionix.com/business/api](https://www.nutritionix.com/business/api)), `EDAMAM_APP_ID` + `EDAMAM_APP_KEY` (Nutrition Analysis API, [developer.edamam.com](https://developer.edamam.com/edamam-nutrition-api)). Without any of them the check is skipped.
    - `PEXELS_API_KEY` (optional, free): recipe photos, from [pexels.com/api](https://www.pexels.com/api/) (or `PIXABAY_API_KEY`). Without one, photos come from Wikimedia Commons.
 4. **Deployments → Redeploy**. Open the site and type your access code.
 

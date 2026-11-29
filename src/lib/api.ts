@@ -1,4 +1,4 @@
-import type { Analysis, BeautyCheck, DayData, Entry, Favorite, Provider, Recipe, RecipePhoto, RecipeSearch, Settings, ShelfItem, ShopItem, Status } from './types';
+import type { Analysis, FoodRef, Per100, BeautyCheck, DayData, Entry, Favorite, Provider, Recipe, RecipePhoto, RecipeSearch, Settings, ShelfItem, ShopItem, Status } from './types';
 
 /** The access code is kept on this device only (Settings → This device). */
 const KEY = 'ct.code';
@@ -20,6 +20,8 @@ export const api = {
   saveSettings: (settings: Settings) => call<{ settings: Settings }>('/api/settings', send('PUT', { settings })),
   wipe: () => call<{ deleted: number }>('/api/settings', send('POST', { wipe: true })),
   analyze: (b: { image?: string; text?: string; note?: string; model?: Provider }) => call<Analysis>('/api/analyze', send('POST', b)),
+  lookUpFoods: (names: string[]) => call<{ foods: Record<string, FoodRef | null> }>('/api/analyze', send('POST', { lookup: names })),
+  usdaBarcode: (code: string) => call<{ product: { name: string; per100: Per100; serving?: number; link: string } | null }>('/api/analyze', send('POST', { barcode: code })),
   days: (from: string, to: string) => call<{ days: Record<string, DayData> }>(`/api/entries?from=${from}&to=${to}`),
   photo: (id: string) => call<{ photo: string | null }>(`/api/entries?photo=${encodeURIComponent(id)}`),
   saveEntry: (entry: Entry, photo?: string, oldDate?: string) => call<{ entry: Entry }>('/api/entries', send('POST', { entry, photo, oldDate })),

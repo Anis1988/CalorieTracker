@@ -1,4 +1,4 @@
-import type { Food, MacroPlan, Meal, Settings } from './types.js';
+import type { Food, FoodRef, MacroPlan, Meal, Settings } from './types.js';
 
 // The maths, shared by the app and the server: calorie goal from your profile, macro targets, totals, units.
 
@@ -70,6 +70,21 @@ export function scaleBy(f: Food, x: number, grams = Math.round(f.grams * x)): Fo
   const k = (n: number) => Math.round(n * r * 10) / 10;
   return { ...f, grams: Math.max(0, grams), calories: Math.round(f.calories * r), protein: k(f.protein), carbs: k(f.carbs), fat: k(f.fat), fiber: k(f.fiber), sugar: k(f.sugar) };
 }
+
+// ---------- 📚 food database check (USDA…) ----------
+/** The food with the database's numbers for its grams (null when its weight isn't known). */
+export function fromRef(f: Food, ref: FoodRef): Food | null {
+  if (!(f.grams > 0)) return null;
+  const r = f.grams / 100, p = ref.per100;
+  const k = (n: number) => Math.round(n * r * 10) / 10;
+  return { ...f, calories: Math.round(p.calories * r), protein: k(p.protein), carbs: k(p.carbs), fat: k(p.fat), fiber: k(p.fiber), sugar: k(p.sugar) };
+}
+/** The AI and the database disagree clearly: more than 20% and at least 30 kcal apart. */
+export function refDiffers(f: Food, ref: FoodRef): boolean {
+  const d = fromRef(f, ref);
+  return !!d && Math.abs(d.calories - f.calories) >= Math.max(30, 0.2 * Math.max(d.calories, f.calories));
+}
+export const refKey = (name: string) => name.trim().slice(0, 80);
 
 /** Breakfast / lunch / dinner / snack from the time of day (Settings → Meals). */
 export function mealAt(time: string, m: Settings['meals']): Meal {
