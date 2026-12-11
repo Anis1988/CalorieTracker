@@ -117,6 +117,7 @@ export function Guide() {
           ]} />
         </Example>
         <P><b>My apps</b> page: your page that shows all your apps can show a short card for this one (calories today against your goal, your last meal, a beauty or cooking note, and how many AI reads were used today, this week and this month with a rough cost). It uses the same access code and only reads, never changes anything.</P>
+        <P><b>🎛️ Master</b> (your dashboard of all your apps) can switch the AI off here and in your other apps at once. While it’s off, a new AI read or AI picture says <b>“The AI is paused from Master”</b>; barcodes, favorites, recent meals and answers already remembered still work. Turn it back on in Master: it counts here within a minute.</P>
       </Fold>
 
       <Fold icon="🫧" title="How it looks and moves">
